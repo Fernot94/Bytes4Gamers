@@ -1,13 +1,9 @@
-import { useState } from "react";
-import { Deck } from "../src/deck";
-import { getWinners } from "../src/drawsValidations";
-import { handToString } from "../src/rules";
 import Donations from "./donations";
 
 export default function PokerMenu() {
   return (
     <div className="aboutUsMain">
-      <img className="creatorsPic" src="/aboutus-assets/grouppic.png" />
+      <img className="creatorsPic" alt="The Bytes4Gamers team" src="/aboutus-assets/grouppic.png" />
       <p>Created by:</p>
       <ul>
         <li>Mauro Serrano</li>

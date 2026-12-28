@@ -1,26 +1,21 @@
-const { ObjectId } = require("mongodb");
-/* const { generateToken } = require("../services/common")
- */
-const { getMongoCollection } = require("./mongodb");
+import { randomBytes } from "crypto";
+import { getMongoCollection } from "./mongodb";
 
 const DATABASE = "mongo-bytes4gamers";
 const SESSION_COLLECTION = "sessions";
 
-async function addSession(username) {
-  const collection = await getMongoCollection(DATABASE, SESSION_COLLECTION);
-  const result = await collection.insertOne({ username });
-  return result.insertedId;
-}
+const sessions = () => getMongoCollection(DATABASE, SESSION_COLLECTION);
 
+async function addSession(userId) {
+  const token = randomBytes(32).toString("hex");
+  await (await sessions()).insertOne({ _id: token, userId });
+  return token;
+}
 async function getSessionByToken(token) {
-  const collection = await getMongoCollection(DATABASE, SESSION_COLLECTION);
-  const result = await collection.findOne({ _id: new ObjectId(token) });
-  return result;
+  return (await sessions()).findOne({ _id: String(token) });
 }
 async function deleteSession(token) {
-  const collection = await getMongoCollection(DATABASE, SESSION_COLLECTION);
-  const result = await collection.deleteOne({ _id: new ObjectId(token) });
-  return result;
+  return (await sessions()).deleteOne({ _id: String(token) });
 }
 
 export { addSession, getSessionByToken, deleteSession };

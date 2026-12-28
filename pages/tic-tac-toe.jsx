@@ -12,7 +12,6 @@ export default function TicTacToe() {
   const vencedor = verificarVencedor(jogoDoGalo);
   const registaJogada = (i, j) => {
     if (!verificarFimDoJogo(jogoDoGalo)) {
-      console.log(jogoDoGalo.jogada);
       setJogoDoGalo((jogo) => {
         const jog = adicionarJogada(jogo, jogo.jogadorAtual, i, j);
         return jog;
@@ -27,7 +26,6 @@ export default function TicTacToe() {
           <div className={styles.row} key={`${i}`}>
             {linha.map((casa, j) => (
               <div
-                onMouseEnter={() => {}}
                 onClick={() => {
                   registaJogada(i, j);
                 }}
@@ -43,7 +41,7 @@ export default function TicTacToe() {
       </div>
       <div>
         {verificarFimDoJogo(jogoDoGalo) ? (
-          <p data-testid="gameover">Game Over!</p>
+          <p data-testid="gameover">Game Over!{!vencedor && " It's a draw."}</p>
         ) : (
           <p>
             Current Player:{" "}
@@ -56,7 +54,7 @@ export default function TicTacToe() {
           </p>
         )}
       </div>
-      <button onClick={() => setJogoDoGalo(JOGO_INICIAL)} data-testid="restart">
+      <button className={styles.botao} onClick={() => setJogoDoGalo(JOGO_INICIAL)} data-testid="restart">
         Restart Game
       </button>
     </div>

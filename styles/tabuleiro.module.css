@@ -52,8 +52,7 @@ background: linear-gradient(90deg, rgba(166,165,133,1) 0%, rgba(190,184,138,1) 1
 .botao {
     cursor: pointer;
     margin-top: 2rem;
-    width: 10vh;
-    height: 5vh;
+    padding: 0.7rem 1.2rem;
     border-radius: 5px;
     border-style: none;
     font-size: 1rem;

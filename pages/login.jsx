@@ -1,48 +1,36 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/router";
-import { refreshPage } from "./menu";
+import { api } from "../src/client";
 import Link from "next/link";
 
-export default function SignUp() {
+export default function Login() {
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [userpassword, setUserPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const router = useRouter();
 
-  const setForm = () => {
-    const options = {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        usernameOrEmail: usernameOrEmail,
-        password: userpassword,
-      }),
-    };
-
-    fetch("/api/login", options)
-      .then((response) => response.json())
-      .then((response) => handleLogin(response))
-      .catch((err) => console.error(err));
-
+  const setForm = async () => {
+    setLoginError("");
     setUserPassword("");
-  };
-
-  const handleLogin = (response) => {
-    if (response.message === undefined) {
-      localStorage.setItem("token", response.token);
+    try {
+      const { token } = await api("/api/login", "POST", { usernameOrEmail, password: userpassword });
+      localStorage.setItem("token", token);
       router.push("/home");
+    } catch (err) {
+      setLoginError(err.message);
     }
-    return setLoginError(response.message);
   };
 
   return (
     <div className="signupMain">
       <div className="box">
-        <form className="loginRegister" autoComplete="off">
+        <form className="loginRegister" autoComplete="off" onSubmit={(e) => { e.preventDefault(); setForm(); }}>
           <h2>Login</h2>
           <div className="inputBox">
             <input
               type="text"
+              aria-label="Username / Email"
+              required
               value={usernameOrEmail}
               onChange={(e) => setUsernameOrEmail(e.target.value)}
             />
@@ -52,6 +40,8 @@ export default function SignUp() {
           <div className="inputBox">
             <input
               type="password"
+              aria-label="Password"
+              required
               value={userpassword}
               onChange={(e) => setUserPassword(e.target.value)}
             />
@@ -59,17 +49,16 @@ export default function SignUp() {
             <i></i>
           </div>
           <div className="links">
-            <a href="#">Forgot Password ?</a>
             <Link href="/register">
-              <a href="#">Signup</a>
+              <a>Signup</a>
             </Link>
           </div>
           <input
             className="inputLogin"
-            type={"button"}
-            value={"Login"}
-            onClick={() => setForm()}
+            type="submit"
+            value="Login"
           />
+          <p role="alert">{loginError}</p>
         </form>
       </div>
     </div>
