@@ -1,9 +1,12 @@
-import { insertUser } from "../../src/backend-data/authentication";
 import { getAllTables } from "../../src/backend-data/tables";
-import { validateFields } from "../../src/backend-services/validations";
+import { withUser } from "../../src/backend-services/api";
+import { seated } from "../../src/poker-engine";
 
-export default async function handler(req, res) {
-  if (req.method === "GET") {
-    return res.status(200).json({ tables: await getAllTables() });
-  }
-}
+export default withUser({
+  GET: async (req, res) => {
+    const tables = (await getAllTables()).map((t) => ({
+      _id: t._id, players: seated(t).length, maxPlayers: t.maxPlayers, bigBlind: t.bigBlind,
+    }));
+    return res.status(200).json({ tables });
+  },
+});

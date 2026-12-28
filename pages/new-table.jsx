@@ -1,49 +1,21 @@
-import { func } from "prop-types";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
+import { api } from "../src/client";
 
 export default function NewTable() {
-  const [maxPlayers, setMaxPlayers] = useState("2");
+  const [maxPlayers, setMaxPlayers] = useState("6");
   const [bigBlind, setBigBlind] = useState("10");
-  const [playerChips, setPlayerChips] = useState("500");
+  const [error, setError] = useState("");
   const router = useRouter();
 
   async function setForm() {
-    const options = {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        players: [],
-        maxPlayers: Number(maxPlayers),
-        dealer: 0,
-        playerBB: 0,
-        playerSB: 0,
-        playerAtual: 0,
-        pot: [],
-        deck: [],
-        deckIndice: 0,
-        flop: [],
-        turn: [],
-        river: [],
-        roundWinners: [],
-        bigBlind: Number(bigBlind),
-      }),
-    };
-
-    const response = await fetch("/api/table", options);
-    const json = await response.json();
-    console.log(json);
-    router.push(`/poker-table?game=${json._id}`);
-  }
-
-  function updateMaxPlayers() {
-    setMaxPlayers(document.getElementById("maxPlayers").value);
-  }
-  function updateBigBlind() {
-    const newBB = document.getElementById("bigBlind").value;
-    setBigBlind(newBB);
-    setPlayerChips(String(Number(newBB) * 50));
+    try {
+      const { _id } = await api("/api/table", "POST", { maxPlayers: Number(maxPlayers), bigBlind: Number(bigBlind) });
+      router.push(`/poker-table?game=${_id}`);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   return (
@@ -51,8 +23,8 @@ export default function NewTable() {
       <h2>Create new table</h2>
       <div className="createTableBody">
         <form>
-          <label>Max players: </label>
-          <select id="maxPlayers" onChange={() => updateMaxPlayers()}>
+          <label htmlFor="maxPlayers">Max players: </label>
+          <select id="maxPlayers" value={maxPlayers} onChange={(e) => setMaxPlayers(e.target.value)}>
             <option value={2}>2</option>
             <option value={3}>3</option>
             <option value={4}>4</option>
@@ -63,8 +35,8 @@ export default function NewTable() {
             <option value={9}>9</option>
           </select>
           <br />
-          <label>Big Blind: </label>
-          <select id="bigBlind" onChange={() => updateBigBlind()}>
+          <label htmlFor="bigBlind">Big Blind: </label>
+          <select id="bigBlind" value={bigBlind} onChange={(e) => setBigBlind(e.target.value)}>
             <option value={10}>10</option>
             <option value={50}>50</option>
             <option value={100}>100</option>
@@ -80,6 +52,7 @@ export default function NewTable() {
         <br />
         <button onClick={() => setForm()}>Create</button>
       </div>
+      <p role="alert" style={{ textAlign: "center" }}>{error}</p>
       <Link href={"/poker-menu"}>
         <a>
           <button className="backButton">Go back</button>

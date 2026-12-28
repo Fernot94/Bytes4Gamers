@@ -1,28 +1,37 @@
-const { getMongoCollection } = require("./mongodb");
+import { getMongoCollection } from "./mongodb";
 
 const DATABASE = "mongo-bytes4gamers";
 const USER_COLLECTION = "users";
 
+const users = () => getMongoCollection(DATABASE, USER_COLLECTION);
+
 async function getUserByUsername(username) {
-  const collection = await getMongoCollection(DATABASE, USER_COLLECTION);
-  const result = await collection.findOne({ username });
-  return result;
+  return (await users()).findOne({ username });
 }
 async function getUserByEmail(email) {
-  const collection = await getMongoCollection(DATABASE, USER_COLLECTION);
-  const result = await collection.findOne({ email });
-  return result;
+  return (await users()).findOne({ email });
 }
 async function getUserById(userId) {
-  const collection = await getMongoCollection(DATABASE, USER_COLLECTION);
-  const result = await collection.findOne({ _id: userId });
-  return result;
+  return (await users()).findOne({ _id: userId });
 }
 
 async function addUser(user) {
-  const collection = await getMongoCollection(DATABASE, USER_COLLECTION);
-  const result = await collection.insertOne(user);
+  const result = await (await users()).insertOne(user);
   return result.insertedId;
 }
 
-export { getUserByUsername, getUserByEmail, addUser, getUserById };
+// Takes chips only if the user has enough; returns whether it worked
+async function takeChips(username, amount) {
+  const result = await (await users()).updateOne({ username, chips: { $gte: amount } }, { $inc: { chips: -amount } });
+  return result.modifiedCount === 1;
+}
+async function giveChips(username, amount) {
+  if (amount > 0) await (await users()).updateOne({ username }, { $inc: { chips: amount } });
+}
+// Tops up a player who is nearly out of chips; returns whether it applied
+async function refillChips(username, below, to) {
+  const result = await (await users()).updateOne({ username, chips: { $lt: below } }, { $set: { chips: to } });
+  return result.modifiedCount === 1;
+}
+
+export { getUserByUsername, getUserByEmail, addUser, getUserById, takeChips, giveChips, refillChips };

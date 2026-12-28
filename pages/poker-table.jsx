@@ -1,444 +1,139 @@
-import react from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/router";
-import { func } from "prop-types";
-import { useEffect, useState } from "react";
-import { Deck } from "../src/deck";
-import { getWinners } from "../src/drawsValidations";
-import { handToString } from "../src/rules";
 import Link from "next/link";
+import { api, cardImage, chipsChanged } from "../src/client";
+import styles from "../styles/games.module.css";
 
-const DECK_DEFAULT = [
-  { value: 1, suit: "hearts" },
-  { value: 2, suit: "hearts" },
-  { value: 3, suit: "hearts" },
-  { value: 4, suit: "hearts" },
-  { value: 5, suit: "hearts" },
-  { value: 6, suit: "hearts" },
-  { value: 7, suit: "hearts" },
-  { value: 8, suit: "hearts" },
-  { value: 9, suit: "hearts" },
-  { value: 10, suit: "hearts" },
-  { value: 11, suit: "hearts" },
-  { value: 12, suit: "hearts" },
-  { value: 13, suit: "hearts" },
-  { value: 1, suit: "spades" },
-  { value: 2, suit: "spades" },
-  { value: 3, suit: "spades" },
-  { value: 4, suit: "spades" },
-  { value: 5, suit: "spades" },
-  { value: 6, suit: "spades" },
-  { value: 7, suit: "spades" },
-  { value: 8, suit: "spades" },
-  { value: 9, suit: "spades" },
-  { value: 10, suit: "spades" },
-  { value: 11, suit: "spades" },
-  { value: 12, suit: "spades" },
-  { value: 13, suit: "spades" },
-  { value: 1, suit: "clubs" },
-  { value: 2, suit: "clubs" },
-  { value: 3, suit: "clubs" },
-  { value: 4, suit: "clubs" },
-  { value: 5, suit: "clubs" },
-  { value: 6, suit: "clubs" },
-  { value: 7, suit: "clubs" },
-  { value: 8, suit: "clubs" },
-  { value: 9, suit: "clubs" },
-  { value: 10, suit: "clubs" },
-  { value: 11, suit: "clubs" },
-  { value: 12, suit: "clubs" },
-  { value: 13, suit: "clubs" },
-  { value: 1, suit: "diamonds" },
-  { value: 2, suit: "diamonds" },
-  { value: 3, suit: "diamonds" },
-  { value: 4, suit: "diamonds" },
-  { value: 5, suit: "diamonds" },
-  { value: 6, suit: "diamonds" },
-  { value: 7, suit: "diamonds" },
-  { value: 8, suit: "diamonds" },
-  { value: 9, suit: "diamonds" },
-  { value: 10, suit: "diamonds" },
-  { value: 11, suit: "diamonds" },
-  { value: 12, suit: "diamonds" },
-  { value: 13, suit: "diamonds" },
-];
-const DECK_DEBUGGING = [
-  { value: 13, suit: "spades" },
-  { value: 10, suit: "clubs" },
-  { value: 2, suit: "spades" },
-  { value: 3, suit: "spades" },
-  { value: 10, suit: "diamonds" },
-  { value: 11, suit: "diamonds" },
-  { value: 7, suit: "spades" },
-  { value: 3, suit: "clubs" },
-  { value: 11, suit: "clubs" },
-  { value: 6, suit: "diamonds" },
-  { value: 5, suit: "spades" },
-  { value: 12, suit: "diamonds" },
-  { value: 1, suit: "clubs" },
-  { value: 12, suit: "spades" },
-  { value: 13, suit: "hearts" },
-  { value: 2, suit: "diamonds" },
-  { value: 13, suit: "diamonds" },
-];
-const playerPosition = new Map([
-  [1, [[800, 800]]],
-  [2, [[160, 500], [1430, 390]]],
-  [3, [[800, 800], [500, 100], [1100, -10]]],
-  [4, [[500, 800], [500, 100], [1100, -10], [1100, 470]]],
-  [5, [[620, 800], [180, 270], [800, -10], [1410, 30], [1050, 360]]],
-  [6, [[580, 800], [170, 400], [580, -10], [1050, -120], [1420, 50], [1050, 250]]],
-  [7, [[580, 800], [170, 400], [580, -10], [1050, -120], [1420, 50], [1050, 250], [1350, 50]]],
-  [8, [[580, 800], [170, 400], [580, -10], [1050, -120], [1420, 50], [1050, 250], [1350, 50], [1350, -470]]],
-  [9, [[580, 800], [170, 400], [580, -10], [1050, -120], [1420, 50], [1050, 250], [1350, 50], [1350, -470], [250, -150]]],
-])
+const PHASES = { waiting: "Waiting for players", preflop: "Pre-flop", flop: "Flop", turn: "Turn", river: "River", showdown: "Hand over" };
+
+function Card({ card }) {
+  return <div className={styles.card} style={{ backgroundImage: `url(${cardImage(card)})` }} title={card ? `${card.value} of ${card.suit}` : "Hidden card"} />;
+}
+
+// Places seats around the table, with me at the bottom
+function seatStyle(i, me, total) {
+  const angle = Math.PI / 2 + ((i - Math.max(me, 0)) * 2 * Math.PI) / total;
+  return { left: `${50 + 44 * Math.cos(angle)}%`, top: `${47 + 46 * Math.sin(angle)}%` };
+}
 
 export default function PokerTable() {
-  const router = useRouter();
-  const [userLogado, setUserLogado] = useState({ username: "" });
-  const [tableInfos, setTableInfos] = useState();
-  const [jogadores, setJogadores] = useState([]);
-  const [vencedoresRodada, setVencedoresRodada] = useState([]);
-  const [deck, setDeck] = useState(DECK_DEFAULT);
-  const [flop, setFlop] = useState([]);
-  const [turn, setTurn] = useState([]);
-  const [river, setRiver] = useState([]);
-  const [seated, setSeated] = useState(false);
-  const [joinChips, setJoinChips] = useState(0);
+  const { query, isReady } = useRouter();
+  const id = query.game;
+  const [table, setTable] = useState();
+  const [error, setError] = useState("");
+  const [gone, setGone] = useState("");
+  const [buyIn, setBuyIn] = useState();
+  const [raise, setRaise] = useState();
+  const [busy, setBusy] = useState(false);
 
-  const getUserLogado = () => {
-    const userToken = localStorage.getItem("token");
-    if (userToken === null || userToken === undefined) {
-      return;
-    }
-    const options = { method: "GET", headers: { token: userToken } };
-    fetch("/api/login", options)
-      .then((response) => response.json())
-      .then((response) => setUserLogado(response.user))
-      .catch((err) => console.error(err));
-  };
-
-  function addPlayer(player) {
-    if (
-      !tableInfos.players
-        .map((p) => p.user.username)
-        .includes(player.user.username) &&
-      tableInfos.players.length < tableInfos.maxPlayers
-    ) {
-      setTableInfos((prev) => ({
-        ...prev,
-        players: [...prev.players, player],
-      }));
-    }
-  }
-
-  function updateTable() {
-    const options = {
-      method: "GET",
-      headers: { id: window.location.search.substring(1).split("=")[1] },
-    };
-    fetch("/api/table", options)
-      .then((response) => response.json())
-      .then((response) => {
-        setJogadores(response.table.players);
-        setTableInfos(response.table);
-        setFlop(response.table.flop);
-        setTurn(response.table.turn);
-        setRiver(response.table.river);
-        setVencedoresRodada(response.table.roundWinners);
-      })
-      .catch((err) => console.error(err));
-  }
-
-
-  async function updateNewTable() {
-    const options = {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jogoAtualizado: { ...tableInfos } }),
-    };
-
-    const response = await fetch("/api/table", options);
-    const json = await response.json();
-  }
+  const refresh = useCallback(
+    () => api(`/api/table?id=${id}`).then((r) => setTable(r.table)).catch((err) => err.status && setGone(err.message)),
+    [id]
+  );
 
   useEffect(() => {
-    if (tableInfos) {
-      setSeated(tableInfos.players.map(player => player.user.username).includes(userLogado.username))
-      updateNewTable();
-    }
-  }, [tableInfos]);
-
-  useEffect(() => {
-    updateTable();
-    getUserLogado();
-    const interval = setInterval(updateTable, 1000);
+    if (!isReady || gone) return;
+    refresh();
+    const interval = setInterval(refresh, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isReady, gone, refresh]);
 
-  const shuffle = () => {
-    let newDeck = DECK_DEFAULT;
-    setTableInfos((prev) => ({
-      ...prev,
-      deck: newDeck.sort(() => Math.random() - 0.5),
-    }));
-  };
+  // Each new turn starts from the smallest raise
+  const minRaiseTo = table?.options?.minRaiseTo;
+  useEffect(() => setRaise(minRaiseTo), [minRaiseTo, table?.phase]);
+  const seated = table?.seated;
+  useEffect(() => chipsChanged(), [seated]);
 
-  const deal = () => {
-    let newDeck = DECK_DEFAULT;
-    for (let i = 0; i < 2 * jogadores.length; i++) {
-      if (i < jogadores.length)
-        setTableInfos((prev) => ({
-          ...prev,
-          players: prev.players.map((player, j) =>
-            j === i ? { ...player, cards: [deck[i], ""] } : player
-          ),
-          deck: newDeck.sort(() => Math.random() - 0.5)
-        }));
-      else
-        setTableInfos((prev) => ({
-          ...prev,
-          players: prev.players.map((player, j) =>
-            j === i - jogadores.length
-              ? { ...player, cards: [player.cards[0], deck[i]], inRound: true }
-              : player
-          ),
-        }));
+  const send = async (action, amount) => {
+    setBusy(true);
+    setError("");
+    try {
+      setTable((await api("/api/table", "PATCH", { id, action, amount })).table);
+      if (action === "leave" || action === "join") chipsChanged();
+    } catch (err) {
+      setError(err.message);
+      if (action === "leave") refresh();
     }
+    setBusy(false);
   };
 
-  const handleJoin = () => {
-    addPlayer({
-      user: userLogado,
-      cards: ["", ""],
-      tableChips: joinChips,
-      inRound: false,
-    });
-  };
+  if (gone || !table)
+    return (
+      <div className={styles.page}>
+        <p>{gone || "Loading..."}</p>
+        <Link href="/poker-menu"><a><button className="backButton">Go back</button></a></Link>
+      </div>
+    );
 
-  const sitOut = () => {
-    setTableInfos((prev) => ({
-      ...prev,
-      players: prev.players.filter(
-        (player) => player.user.username !== userLogado.username
-      ),
-    }));
-  };
-
-  const dealFlop = () => {
-    for (let i = jogadores.length * 2; i < 2 * jogadores.length + 3; i++) {
-      setTableInfos((prev) => ({ ...prev, flop: [...prev.flop, deck[i]] }));
-    }
-  };
-
-  const fold = () => {
-    setTableInfos((prev) => ({
-      ...prev,
-      players: prev.players.map((player) =>
-        player.user.username === userLogado.username
-          ? { ...player, cards: ["", ""], inRound: false }
-          : player
-      ),
-    }));
-  };
-
-  const dealTurn = () => {
-    for (let i = 3 + jogadores.length * 2; i < 2 * jogadores.length + 4; i++) {
-      setTableInfos((prev) => ({ ...prev, turn: [...prev.turn, deck[i]] }));
-    }
-  };
-  const dealRiver = () => {
-    for (let i = 4 + jogadores.length * 2; i < 2 * jogadores.length + 5; i++) {
-      setTableInfos((prev) => ({ ...prev, river: [...prev.river, deck[i]] }));
-    }
-  };
-
-  const vencedor = () => {
-    setTableInfos((prev) => ({
-      ...prev,
-      roundWinners: getWinners(
-        flop.concat(turn).concat(river),
-        jogadores
-          .filter((player) => player.inRound)
-          .map((player) => player.cards)
-      ),
-    }));
-  };
-
-  const getPlayerUsername = (cards) => {
-    return jogadores.find(
-      (player) =>
-        player.cards[0]?.value === cards[0]?.value &&
-        player.cards[0]?.suit === cards[0]?.suit &&
-        player.cards[1]?.value === cards[1]?.value &&
-        player.cards[1]?.suit === cards[1]?.suit
-    )?.user.username;
-  };
-
-  const resetRound = () => {
-    setTableInfos((prev) => ({
-      ...prev,
-      roundWinner: [],
-      flop: [],
-      turn: [],
-      river: [],
-      playerBB:
-        prev.players.length === 2 ? (prev.dealer === 0 ? 0 : 1) : (prev.playerSB + 2 === prev.players.length ? 0 : (prev.playerSB + 2 === prev.players.length + 1 ? 1 : prev.playerSB + 2)),
-      playerSB:
-        prev.players.length === 2 ? (prev.dealer + 1 >= prev.players.length ? 0 : prev.dealer + 1) : (prev.dealer + 2 === prev.players.length ? 0 : (prev.dealer + 2 === prev.players.length + 1 ? 1 : prev.dealer + 2)),
-      dealer: prev.dealer + 1 >= prev.players.length ? 0 : prev.dealer + 1,
-      players: tableInfos.players.map((player) => ({
-        ...player,
-        cards: ["", ""],
-      })),
-      roundWinners: [],
-    }));
-  };
+  const o = table.options;
+  const me = table.players.findIndex((p) => p.isMe);
+  const chips = buyIn ?? table.bigBlind * 50;
 
   return (
-    <div className="mainPoker">
-      <div className="table">
-        <div className="players">
-          {jogadores.map((player, i) => (
-            <div className="player" key={`Player ${i}`}
-              style={(tableInfos && tableInfos.players.length !== 0) ? {
-                left: `${playerPosition.get(tableInfos.players.length)[i][0]}px`,
-                top: `${playerPosition.get(tableInfos.players.length)[i][1]}px`
-              } : {}} >
-              <div className="insidePlayer">
-                <h2 className="playerNameTable">{player.user.username}</h2>
-                <div className="playerChipsBox">
-                  <img src={'/chips-assets/ficha-gold-As.png'} className={'playerChipIcon'} alt="chips" />
-                  <h4>{player.tableChips}</h4>
-                </div>
-              </div>
-              <div className="twoCards">
-                <div
-                  className="card1"
-                  style={{
-                    backgroundImage:
-                      player.cards[0] === ""
-                        ? "none"
-                        : player.user.username !== userLogado.username
-                          ? "url(/cards-assets/back-cards.png)"
-                          : `url(/cards-assets/${player.cards[0].value}_of_${player.cards[0].suit}.png`,
-                  }}
-                ></div>
-                <div
-                  className="card2"
-                  style={{
-                    backgroundImage:
-                      player.cards[1] === ""
-                        ? "none"
-                        : player.user.username !== userLogado.username
-                          ? "url(/cards-assets/back-cards.png)"
-                          : `url(/cards-assets/${player.cards[1].value}_of_${player.cards[1].suit}.png`,
-                  }}
-                ></div>
-              </div>
+    <div className={styles.page}>
+      <div className={styles.pokerTable}>
+        {table.players.map((p, i) => (
+          <div
+            key={p.username}
+            data-testid="seat"
+            className={[styles.seat, p.cards[0] && styles.up, p.isTurn && styles.turn, !p.inRound && table.phase !== "waiting" && styles.folded].filter(Boolean).join(" ")}
+            style={seatStyle(i, me, table.players.length)}
+          >
+            <div className={styles.seatCards}>{p.cards.map((c, k) => <Card key={k} card={c} />)}</div>
+            <div className={styles.plate}>
+              <b>{p.username}</b>
+              {p.allIn ? "All in" : p.chips}
+              {p.isDealer && <span className={styles.dealer} title="Dealer">D</span>}
             </div>
-          ))}
-        </div>
-        <div className="communityCards">
-          <div className="flop">
-            {flop?.map((community, i) => (
-              <div
-                key={`Community ${i}`}
-                className="communityCard"
-                style={{
-                  backgroundImage: `url(/cards-assets/${community.value}_of_${community.suit}.png`,
-                }}
-              ></div>
-            ))}
+            <div className={styles.bet}>{p.bet > 0 && `Bet ${p.bet}`}</div>
           </div>
-          <div className="turn">
-            {turn?.map((community, i) => (
-              <div
-                key={`Community ${i}`}
-                className="communityCard"
-                style={{
-                  backgroundImage: `url(/cards-assets/${community.value}_of_${community.suit}.png`,
-                }}
-              ></div>
-            ))}
-          </div>
-          <div className="river">
-            {river?.map((community, i) => (
-              <div
-                key={`Community ${i}`}
-                className="communityCard"
-                style={{
-                  backgroundImage: `url(/cards-assets/${community.value}_of_${community.suit}.png`,
-                }}
-              ></div>
-            ))}
-          </div>
+        ))}
+        <div className={styles.board}>
+          <span className={styles.pot}>{PHASES[table.phase]}{table.pot > 0 && ` · Pot ${table.pot}`}</span>
+          <div className={styles.hand}>{table.community.map((c, i) => <Card key={i} card={c} />)}</div>
         </div>
       </div>
-      <div>
-        <Link href={"/poker-menu"}>
-          <a>
-            <button className="backButton">Go back</button>
-          </a>
-        </Link>
-        {seated && (
-          <div className="pokerButtonBox">
-            <button onClick={() => deal()}>Deal Player Cards</button>
-            <button onClick={() => dealFlop()}>Deal Flop</button>
-            <button onClick={() => dealTurn()}>Deal Turn</button>
-            <button onClick={() => dealRiver()}>Deal River</button>
-            <button onClick={() => vencedor()}>Vencedor</button>
-            <button onClick={() => resetRound()}>New Round</button>
-            {/*             <button onClick={() => fold()}>Fold</button>
- */}            <button onClick={() => sitOut()}>Leave Table</button>
-          </div>
-        )}
-        {!seated && (
-          <div>
-            <div className="pokerButtonBox">
-              <button onClick={() => handleJoin()}>Join</button>
-            </div>
-            <div className="joinChips">
-              <h4>{joinChips}</h4>
-              <input
-                type={"range"}
-                id={"chips"}
-                onChange={() =>
-                  setJoinChips(document.getElementById("chips").value)
-                }
-                name={"chips"}
-                min={
-                  tableInfos?.bigBlind === undefined
-                    ? 0
-                    : tableInfos.bigBlind * 10
-                }
-                max={
-                  tableInfos?.bigBlind === undefined
-                    ? 1
-                    : tableInfos.bigBlind * 100
-                }
-              />
-            </div>
-          </div>
-        )}
-      </div>
-      {/* <h2>dealer: {tableInfos?.players[tableInfos?.dealer]?.user?.username}</h2>
-      <h3>
-        Small Blind: {tableInfos?.players[tableInfos?.playerSB]?.user?.username}
-      </h3>
-      <h1>
-        Big Blind: {tableInfos?.players[tableInfos?.playerBB]?.user?.username}
-      </h1> */}
-      {vencedoresRodada.length !== 0 && (
-        <div>
-          Vencerdor(es):{" "}
-          {vencedoresRodada.map((vencedor, i) => (
-            <p key={i}>{`${getPlayerUsername(vencedor)} ${handToString(
-              flop.concat(turn).concat(river),
-              vencedor
-            )}`}</p>
-          ))}
+
+      <p className={styles.message} data-testid="message">
+        {table.result
+          ? table.result.winners.map((w) => `${w.username} wins ${w.amount}${w.hand ? ` with ${w.hand}` : ""}`).join(" · ")
+          : o ? `Your turn (${table.secondsLeft}s)`
+          : table.phase === "waiting" && "Waiting for at least two players. Add a bot to play now."}
+      </p>
+
+      {o && (
+        <div className={styles.row}>
+          <button className={styles.button} disabled={busy} onClick={() => send("fold")}>Fold</button>
+          {o.canCheck
+            ? <button className={styles.button} disabled={busy} onClick={() => send("check")}>Check</button>
+            : <button className={styles.button} disabled={busy} onClick={() => send("call")}>Call {o.toCall}</button>}
+          {o.canRaise && (
+            <>
+              <input type="range" aria-label="Raise to" min={o.minRaiseTo} max={o.maxRaiseTo} value={raise ?? o.minRaiseTo} onChange={(e) => setRaise(Number(e.target.value))} />
+              <button className={styles.button} disabled={busy} onClick={() => send("raise", raise ?? o.minRaiseTo)}>
+                {(raise ?? o.minRaiseTo) === o.maxRaiseTo ? "All in" : table.currentBet ? "Raise to" : "Bet"} {raise ?? o.minRaiseTo}
+              </button>
+            </>
+          )}
         </div>
       )}
+
+      <div className={styles.row}>
+        {table.seated ? (
+          <>
+            {table.players.length < table.maxPlayers && <button className={styles.button} disabled={busy} onClick={() => send("bot")}>Add bot</button>}
+            <button className={styles.button} disabled={busy} onClick={() => send("leave")}>Leave table</button>
+          </>
+        ) : (
+          <>
+            <label htmlFor="chips">Bring {chips} chips</label>
+            <input id="chips" type="range" min={table.bigBlind * 10} max={table.bigBlind * 100} step={table.bigBlind} value={chips} onChange={(e) => setBuyIn(Number(e.target.value))} />
+            <button className={styles.button} disabled={busy} onClick={() => send("join", chips)}>Join</button>
+          </>
+        )}
+      </div>
+      <p className={styles.error} role="alert">{error}</p>
+      <Link href="/poker-menu"><a><button className="backButton">Go back</button></a></Link>
     </div>
   );
 }

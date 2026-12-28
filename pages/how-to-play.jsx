@@ -1,8 +1,3 @@
-import { useState } from "react";
-import { Deck } from "../src/deck";
-import { getWinners } from "../src/drawsValidations";
-import { handToString } from "../src/rules";
-
 export default function HowToPlay() {
   return (
     <div className="mainHowToPlay">
@@ -103,7 +98,7 @@ export default function HowToPlay() {
           <div>
             <img
               className="handExemple"
-              src="/howtoplay-assets/Straight.webp"
+              src="/howtoplay-assets/straight.webp"
               alt="Straight"
             />
             <h3>Straight</h3>

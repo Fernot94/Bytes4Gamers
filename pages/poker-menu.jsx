@@ -1,37 +1,25 @@
-import { useState } from "react";
-import { Deck } from "../src/deck";
-import { getWinners } from "../src/drawsValidations";
-import { handToString } from "../src/rules";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useEffect } from "react";
-import { isLogged } from "./login";
+import { api } from "../src/client";
 
-
-export default function PokerMenu(props) {
-  const [tables, setTables] = useState([]);
-  const [link, setLink] = useState("");
+export default function PokerMenu() {
+  const [tables, setTables] = useState();
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const options = {
-      method: "GET",
-    };
-    fetch("/api/tables", options)
-      .then((response) => response.json())
-      .then((response) => setTables(response.tables))
-      .catch((err) => console.error(err));
+    api("/api/tables").then((r) => setTables(r.tables)).catch((err) => setError(err.message));
   }, []);
 
   return (
     <div className="main">
+      <p role="alert" style={{ textAlign: "center" }}>{error || (tables?.length === 0 && "No tables yet. Create the first one!")}</p>
       <div className="tables">
-        {tables.map((table, i) => (
+        {tables?.map((table, i) => (
           <div key={`Table: ${i}`}>
             <Link href={`/poker-table?game=${table._id}`}>
               <a>
                 <button className="menuButton">
-                  {`Table ${i + 1}: ${table.players.length}/${
-                    table.maxPlayers
-                  }`}
+                  Table {i + 1}: {table.players}/{table.maxPlayers}<br />Big blind {table.bigBlind}
                 </button>
               </a>
             </Link>
